@@ -1,7 +1,7 @@
 name: Release readiness
 on:
   push:
-    branches: [main, release/readiness, feature/python-sdk, feature/real-providers, feature/billing-hardening, feature/distribution]
+    branches: [main, release/readiness, feature/python-sdk, feature/real-providers, feature/billing-hardening, feature/distribution, release/first-public]
   pull_request:
     branches: [main]
 permissions:
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -r backend/requirements.txt build twine
+      - run: python -m pip install -c backend/constraints-linux-py312.txt -r backend/requirements.txt build twine
       - run: python -m alembic -c backend/alembic.ini upgrade head
       - run: python -m pytest backend/tests -q
       - run: python -m build
