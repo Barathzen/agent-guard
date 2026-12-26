@@ -33,9 +33,8 @@ checkout/container, not the SDK wheel.
 
 ## Publishing (maintainer approval required)
 
-Confirm ownership/availability of the distribution name agentguard on PyPI
-before publishing; this has not been verified. If unavailable choose a unique
-distribution name while retaining the Python import namespace. Configure a PyPI
+The PyPI distribution name is `agentguardzen`; the Python import namespace
+remains `agentguard`. Confirm trusted publisher configuration before publishing. Configure a PyPI
 trusted publisher for Barathzen/agent-guard, publish.yml, environment pypi.
 Configure the GitHub pypi environment with required reviewers and main-only
 deployment rules where supported. Review CI and release version, then manually

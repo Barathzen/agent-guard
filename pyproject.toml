@@ -1,5 +1,5 @@
 [project]
-name = "agentguard"
+name = "agentguardzen"
 version = "0.1.0"
 description = "Hierarchical Budget Enforcement Gateway for Multi-Agent LLMs"
 readme = "README.md"
