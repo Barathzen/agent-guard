@@ -1,7 +1,6 @@
 # Python SDK
 
-Install from the repository checkout with `python -m pip install .`.
-The package is not yet published on PyPI. Start the gateway and configure
+Install the distribution with `python -m pip install agentguardzen==0.1.0`, or install from the repository checkout with `python -m pip install .`. The Python import namespace is `agentguard`. Start the gateway and configure
 team, agent, session, budgets and model pricing using the existing API first.
 The current gateway uses a mock provider.
 
