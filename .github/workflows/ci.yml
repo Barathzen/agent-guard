@@ -1,7 +1,7 @@
 name: Release readiness
 on:
   push:
-    branches: [main, release/readiness, feature/python-sdk, feature/real-providers]
+    branches: [main, release/readiness, feature/python-sdk, feature/real-providers, feature/billing-hardening]
   pull_request:
     branches: [main]
 permissions:
