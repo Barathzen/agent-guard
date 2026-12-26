@@ -1,7 +1,7 @@
 name: Release readiness
 on:
   push:
-    branches: [main, release/readiness, feature/python-sdk, feature/real-providers, feature/billing-hardening]
+    branches: [main, release/readiness, feature/python-sdk, feature/real-providers, feature/billing-hardening, feature/distribution]
   pull_request:
     branches: [main]
 permissions:
@@ -72,3 +72,25 @@ jobs:
       - run: npm audit --audit-level=high
         if: always()
         working-directory: frontend
+  deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/deployment-smoke.sh
+  clean-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build
+      - run: python -m build
+      - run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install dist/*.whl
+          "$RUNNER_TEMP/clean/bin/pip" check
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/clean/bin/python" -c 'from agentguard import AgentGuard, AsyncAgentGuard; from backend.app.main import app'
