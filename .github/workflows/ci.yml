@@ -1,7 +1,7 @@
 name: Release readiness
 on:
   push:
-    branches: [main, release/readiness]
+    branches: [main, release/readiness, feature/python-sdk]
   pull_request:
     branches: [main]
 permissions:
@@ -39,7 +39,7 @@ jobs:
         run: |
           python -m pip install --no-deps dist/*.whl
           cd "$RUNNER_TEMP"
-          python -c 'from backend.app.main import app; assert app.title == "AgentGuard Gateway"'
+          python -c 'from backend.app.main import app; assert app.title == "AgentGuard Gateway"; from agentguard import AgentGuard, AsyncAgentGuard'
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -63,7 +63,8 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pip-audit bandit
       - run: pip-audit -r backend/requirements.txt
-      - run: bandit -r backend/app -ll
+      - run: bandit -r backend/app agentguard -ll
+        if: always()
       - uses: actions/setup-node@v4
         if: always()
         with:
