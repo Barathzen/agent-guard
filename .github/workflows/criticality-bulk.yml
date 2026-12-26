@@ -1,0 +1,49 @@
+name: Bulk OpenSSF audit
+on:
+  push:
+    branches: [audit/criticality-baseline]
+    paths: ['.github/workflows/criticality-bulk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - run: go install github.com/ossf/criticality_score/v2/cmd/criticality_score@v2.0.4
+      - name: Score public repositories
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p results
+          for repo in Barathzen/django-crud Barathzen/CODSOFT Barathzen/Outfit_Recommender_ML Barathzen/AI-Driven-Feedback-and-Assessment_using_flask Barathzen/Student_Forms-dynamic- Barathzen/Barathzen Barathzen/Software-Engineering Barathzen/WeatherApp_django Barathzen/copilot-codespaces-vscode Barathzen/skills-copilot-codespaces-vscode Barathzen/AI-Public-Speaking-Platform Barathzen/barath-portfolio Barathzen/Coupon-distributor Barathzen/AI-CHATBOT-HIRING-ASSISTANT Barathzen/firewall Barathzen/bookstore_docker Barathzen/Docker Barathzen/snake-ladder-game Barathzen/contract-intelligence-suite Barathzen/chronicle-os Barathzen/web-analysis Barathzen/teen-verse Barathzen/portfolio Barathzen/Customer-Complaint-Management-System-AI- Barathzen/shardfs-distributed-storage Barathzen/voice-rag-assistant Barathzen/neetcode-submissions Barathzen/algorunner-kiro Barathzen/agent-guard Barathzen/modular-rag Barathzen/pii-check; do
+            name="${repo##*/}"
+            if ! timeout 90 "$(go env GOPATH)/bin/criticality_score" -depsdev-disable -format json "https://github.com/$repo" > "results/$name.json" 2> "results/$name.log"; then
+              echo "Failed: $repo"
+              rm -f "results/$name.json"
+            fi
+          done
+          python - <<'PY'
+          import json, pathlib
+          rows = []
+          for p in pathlib.Path('results').glob('*.json'):
+              try:
+                  d = json.loads(p.read_text())
+                  rows.append({'name':p.stem,'score':float(d['default_score']),'data':d})
+              except Exception as e:
+                  print(p, e)
+          rows.sort(key=lambda x:x['score'], reverse=True)
+          pathlib.Path('ranking.json').write_text(json.dumps(rows, indent=2))
+          print(json.dumps(rows))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bulk-criticality
+          path: |
+            results/
+            ranking.json
