@@ -241,3 +241,7 @@ and the remaining production-deployment considerations.
 - Provider calls occur outside reservation transactions. Successful calls
   settle actual usage, confirmed provider errors release reservations, and
   timeouts or cancellation move reservations to `UNKNOWN`.
+
+## Python SDK
+
+Install from checkout with `python -m pip install .`. See the [Python SDK guide](docs/python-sdk.md) for synchronous and asynchronous gateway clients.
