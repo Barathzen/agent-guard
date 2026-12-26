@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING
 from typing import Optional
 
 from sqlalchemy import select
@@ -51,7 +51,7 @@ async def resolve_pricing(
         .limit(1)
     )
     pricing = result.scalar_one_or_none()
-    if pricing is None:
+    if pricing is None or pricing.currency != "USD" or any(not p.is_finite() or p < 0 for p in (pricing.input_price_per_m, pricing.output_price_per_m)):
         raise PricingNotFoundError(f"No active pricing found for {provider}/{model_name}")
     return pricing
 
@@ -61,12 +61,9 @@ def calculate_estimated_cost(
     max_output_tokens: int,
     pricing: ModelPricing,
 ) -> Decimal:
-    return calculate_token_cost(
-        input_tokens,
-        max_output_tokens,
-        pricing.input_price_per_m,
-        pricing.output_price_per_m,
-    )
+    if input_tokens < 0 or max_output_tokens < 0:
+        raise ValueError("Token counts cannot be negative")
+    return ((Decimal(input_tokens) * pricing.input_price_per_m + Decimal(max_output_tokens) * pricing.output_price_per_m) / MILLION).quantize(LEDGER_QUANTUM, rounding=ROUND_CEILING)
 
 
 def calculate_actual_cost(

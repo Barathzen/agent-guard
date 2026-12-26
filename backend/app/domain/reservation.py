@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.db.models import (
+    AuditEvent,
     BudgetAccount,
     BudgetPolicy,
     BudgetPeriod,
@@ -54,7 +55,7 @@ async def atomic_reserve(
     session_id: str,
     model_allocation_id: str | None = None,
 ) -> bool:
-    if estimated_cost < 0:
+    if not estimated_cost.is_finite() or estimated_cost < 0:
         raise ValueError("Estimated cost cannot be negative")
     accounts = await _locked_accounts(session, account_ids)
     ids = _account_ids(account_ids)
@@ -98,7 +99,7 @@ async def atomic_settle(
     request_id: str,
     model_allocation_id: str | None = None,
 ) -> None:
-    if actual_cost < 0:
+    if not actual_cost.is_finite() or actual_cost < 0:
         raise ValueError("Actual cost cannot be negative")
     reservation = await session.get(Reservation, request_id, with_for_update=True)
     if reservation is None:
@@ -128,6 +129,10 @@ async def atomic_settle(
     if allocation:
         allocation.reserved_amount -= estimated_cost
         allocation.settled_spend += actual_cost
+    if actual_cost > reservation.estimated_cost:
+        session.add(AuditEvent(id=f"overrun-{uuid4().hex}", event_type="COST_OVERRUN",
+            details={"request_id": request_id, "estimated_cost": str(reservation.estimated_cost),
+                     "actual_cost": str(actual_cost), "excess": str(actual_cost - reservation.estimated_cost)}))
     reservation.actual_cost = actual_cost
     reservation.state = ReservationState.SETTLED
     await session.commit()
@@ -253,3 +258,40 @@ class ReservationRecoveryService:
         if reservations:
             await db.commit()
         return ids
+
+
+async def reconcile_unknown(db: AsyncSession, request_id: str, actual_cost: Decimal,
+                            evidence: str) -> None:
+    """Operator-only service: settle confirmed charges, including confirmed zero."""
+    if not actual_cost.is_finite() or actual_cost < 0 or actual_cost != actual_cost.quantize(Decimal("0.000001")):
+        raise ValueError("Invalid confirmed cost")
+    if not evidence.strip() or len(evidence) > 512:
+        raise ValueError("A billing evidence reference is required")
+    reservation = await db.get(Reservation, request_id, with_for_update=True, populate_existing=True)
+    if reservation is None:
+        raise ReservationNotFoundError(request_id)
+    if reservation.state == ReservationState.SETTLED and reservation.actual_cost == actual_cost:
+        await db.rollback()
+        return
+    if reservation.state != ReservationState.UNKNOWN:
+        await db.rollback()
+        raise InvalidStateTransitionError("Only UNKNOWN reservations may be reconciled")
+    ids = _account_ids([reservation.team_id, reservation.agent_id, reservation.session_id])
+    accounts = await _locked_accounts(db, ids)
+    allocation = await db.get(ModelAllocation, reservation.model_allocation_id, with_for_update=True) if reservation.model_allocation_id else None
+    estimate = reservation.estimated_cost
+    if len(accounts) != len(ids) or any(a.reserved_amount < estimate for a in accounts) or (reservation.model_allocation_id and (allocation is None or allocation.reserved_amount < estimate)):
+        await db.rollback()
+        raise InvalidStateTransitionError("Reservation ledger inconsistent; manual investigation required")
+    for account in accounts:
+        account.reserved_amount -= estimate
+        account.settled_spend += actual_cost
+    if allocation:
+        allocation.reserved_amount -= estimate
+        allocation.settled_spend += actual_cost
+    reservation.actual_cost = actual_cost
+    reservation.state = ReservationState.SETTLED
+    db.add(AuditEvent(id=f"reconcile-{uuid4().hex}", event_type="BILLING_RECONCILED",
+        details={"request_id": request_id, "evidence": evidence, "actual_cost": str(actual_cost),
+                 "estimated_cost": str(estimate), "overrun": actual_cost > estimate}))
+    await db.commit()
