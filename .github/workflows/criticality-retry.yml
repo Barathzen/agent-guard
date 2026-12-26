@@ -1,0 +1,36 @@
+name: Retry OpenSSF audit
+on:
+  push:
+    branches: [audit/criticality-baseline]
+    paths: ['.github/workflows/criticality-retry.yml']
+permissions:
+  contents: read
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        repo: [barath-portfolio, Coupon-distributor, AI-CHATBOT-HIRING-ASSISTANT, firewall, bookstore_docker, Docker, snake-ladder-game, contract-intelligence-suite, chronicle-os, web-analysis, modular-rag, pii-check]
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - run: go install github.com/ossf/criticality_score/v2/cmd/criticality_score@v2.0.4
+      - name: Score and expose diagnostics
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ matrix.repo }}
+        run: |
+          set -o pipefail
+          "$(go env GOPATH)/bin/criticality_score" -depsdev-disable -format json "https://github.com/Barathzen/$REPO" 2> >(tee diagnostics.log >&2) | tee score.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: score-${{ matrix.repo }}
+          path: |
+            score.json
+            diagnostics.log
