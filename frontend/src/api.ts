@@ -1,14 +1,17 @@
 import { ChatResponse, SpendSummary, UsageRecord } from './types';
 
-const API_BASE = 'http://localhost:8000/api/v1';
-const API_KEY = import.meta.env.VITE_GATEWAY_API_KEY ?? 'dev-gateway-key';
-const authHeaders = { 'X-API-Key': API_KEY };
+const API_BASE = import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1';
+let apiKey: string | null = null;
+function authHeaders(): Record<string, string> {
+  if (apiKey === null) apiKey = window.prompt('Enter your AgentGuard gateway API key') || '';
+  return { 'X-API-Key': apiKey };
+}
 
 export async function fetchAccounts(): Promise<SpendSummary[]> {
   const ids = ['team_alpha', 'agent_coder', 'session_init'];
   return Promise.all(ids.map(async (id, index) => {
     const scope = index === 0 ? 'TEAM' : index === 1 ? 'AGENT' : 'SESSION';
-    const res = await fetch(`${API_BASE}/monitoring/summary/${scope}/${id}`, { headers: authHeaders });
+    const res = await fetch(`${API_BASE}/monitoring/summary/${scope}/${id}`, { headers: authHeaders() });
     if (!res.ok) throw new Error(`Failed to fetch ${scope.toLowerCase()} budget`);
     const summary: SpendSummary = await res.json();
     return summary;
@@ -16,7 +19,7 @@ export async function fetchAccounts(): Promise<SpendSummary[]> {
 }
 
 export async function fetchUsage(): Promise<UsageRecord[]> {
-  const res = await fetch(`${API_BASE}/monitoring/usage?limit=25`, { headers: authHeaders });
+  const res = await fetch(`${API_BASE}/monitoring/usage?limit=25`, { headers: authHeaders() });
   if (!res.ok) throw new Error('Failed to fetch usage history');
   return res.json();
 }
@@ -32,7 +35,7 @@ export async function sendGatewayRequest(payload: {
 }): Promise<ChatResponse> {
   const res = await fetch(`${API_BASE}/gateway/chat/completions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -45,7 +48,7 @@ export async function sendGatewayRequest(payload: {
 export async function setAgentPaused(agentId: string, paused: boolean): Promise<void> {
   const res = await fetch(`${API_BASE}/agents/${agentId}/${paused ? 'pause' : 'resume'}`, {
     method: 'POST',
-    headers: authHeaders,
+    headers: authHeaders(),
   });
   if (!res.ok) throw new Error(`Failed to ${paused ? 'pause' : 'resume'} agent`);
 }
