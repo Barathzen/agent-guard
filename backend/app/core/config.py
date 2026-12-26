@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -16,6 +17,15 @@ class Settings(BaseSettings):
     MONITORING_SSE_INTERVAL_SECONDS: float = 5.0
     RUNAWAY_WINDOW_MINUTES: int = 60
     RUNAWAY_MONTHLY_BUDGET_PCT: int = 20
+
+    @model_validator(mode="after")
+    def validate_production(self):
+        if self.APP_ENV.strip().lower() in {"production", "prod"}:
+            if self.GATEWAY_API_KEY.strip() == "dev-gateway-key" or len(self.GATEWAY_API_KEY.strip()) < 32:
+                raise ValueError("Production requires a non-default gateway API key of at least 32 characters")
+            if "*" in self.CORS_ALLOWED_ORIGINS:
+                raise ValueError("Production CORS must use explicit origins")
+        return self
 
     class Config:
         env_file = (str(BACKEND_DIR / ".env"), str(ROOT_DIR / ".env"))
