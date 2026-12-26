@@ -244,4 +244,4 @@ and the remaining production-deployment considerations.
 
 ## Python SDK
 
-Install from checkout with `python -m pip install .`. See the [Python SDK guide](docs/python-sdk.md) for synchronous and asynchronous gateway clients.
+After the first PyPI release, install with `python -m pip install agentguardzen` (Python imports remain `agentguard`). Install from checkout with `python -m pip install .`. See the [Python SDK guide](docs/python-sdk.md) for synchronous and asynchronous gateway clients.
