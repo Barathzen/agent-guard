@@ -28,6 +28,7 @@ from backend.app.api.v1.schemas import (
 )
 from backend.app.providers.base import AbstractLLMProvider
 from backend.app.providers.mock import MockLLMProvider
+from backend.app.providers.real import RealProvider, UnknownProviderOutcome
 from backend.app.domain.metering import (
     PricingNotFoundError,
     calculate_actual_cost,
@@ -65,7 +66,10 @@ async def require_gateway_auth(api_key: str | None = Security(api_key_header)) -
 router = APIRouter(dependencies=[Depends(require_gateway_auth)])
 
 def get_llm_provider() -> AbstractLLMProvider:
-    return MockLLMProvider()
+    if settings.LLM_PROVIDER == "mock":
+        return MockLLMProvider()
+    key = getattr(settings, settings.LLM_PROVIDER.upper() + "_API_KEY")
+    return RealProvider(settings.LLM_PROVIDER, key.get_secret_value())
 
 # ----------------- TEAMS -----------------
 @router.post("/teams", response_model=TeamOut, status_code=status.HTTP_201_CREATED)
@@ -409,7 +413,7 @@ async def gateway_chat_completions(
         raise HTTPException(status_code=403, detail=f"Session is not active (status={session.status})")
 
     estimated_input_tokens = provider.estimate_input_tokens([m.model_dump() if hasattr(m, "model_dump") else m for m in payload.messages])
-    provider_name = "mock"
+    provider_name = provider.name if isinstance(provider, RealProvider) else "mock"
     persistent_db = hasattr(db, "execute") and hasattr(db, "add")
     if persistent_db:
         route_policy = await db.scalar(
@@ -544,6 +548,10 @@ async def gateway_chat_completions(
         if persistent_db:
             await mark_unknown(db, request_id)
         raise HTTPException(status_code=499, detail="Request cancelled")
+    except UnknownProviderOutcome:
+        if persistent_db:
+            await mark_unknown(db, request_id)
+        raise HTTPException(status_code=502, detail="Upstream outcome unknown; reservation retained")
     except RuntimeError as exc:
         if persistent_db:
             await atomic_release(db, account_ids, estimated_cost, request_id, selected_allocation_id)
