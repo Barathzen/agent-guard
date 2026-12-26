@@ -140,7 +140,8 @@ python backend/scripts/init_db.py --sql
 Start the API server:
 
 ```bash
-uvicorn app.main:app --reload
+cd ..
+uvicorn backend.app.main:app --reload
 ```
 
 > If running from the repository root, adjust `PYTHONPATH`/working directory as needed so `app.*` imports resolve correctly.
@@ -153,7 +154,7 @@ npm install
 npm run dev
 ```
 
-The dashboard calls authenticated monitoring endpoints. Set `VITE_GATEWAY_API_KEY` when the development API key is not `dev-gateway-key`.
+The dashboard calls authenticated monitoring endpoints. Enter the gateway key when prompted by the dashboard.
 
 ## API highlights (current)
 
@@ -245,3 +246,7 @@ and the remaining production-deployment considerations.
 ## Python SDK
 
 Install from checkout with `python -m pip install .`. See the [Python SDK guide](docs/python-sdk.md) for synchronous and asynchronous gateway clients.
+
+## First-time users
+
+See the [local mock quickstart](docs/quickstart.md), [distribution guide](docs/distribution.md), [contributing guide](CONTRIBUTING.md), and [unreleased changelog](CHANGELOG.md). Real providers are experimental; estimates are not guaranteed hard spending caps.
